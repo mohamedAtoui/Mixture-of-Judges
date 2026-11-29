@@ -1,0 +1,17 @@
+# Boosted-judges experiment: the partner judge whose residual we train against.
+# gpt-oss-120b — measured in v2 calibration: statistically tied for best judge
+# (0.921 AUC, split-half gap to qwen3.6 spans zero) at $0.23/1k groups.
+judge_pool:
+  judges:
+    - { id: "openai/gpt-oss-120b", cost_input: 0.04, cost_output: 0.17 }
+  held_out_evaluator: "x-ai/grok-4.5"
+
+data:
+  seed: 0
+
+router:
+  embedding_model: "sentence-transformers/all-MiniLM-L6-v2"
+
+train:
+  policy_model: "Qwen/Qwen3-1.7B"
+  num_generations: 4

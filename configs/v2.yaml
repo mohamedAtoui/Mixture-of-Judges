@@ -1,0 +1,82 @@
+# Routed Judges v2 — open-weight judge pool.
+#
+# Selection principle: NOT "the strongest judges". v1 showed error correlation is
+# highest among the most accurate models (phi=0.58, ensemble < best single), so
+# each slot varies one decorrelation axis or anchors a measurement.
+#
+# All IDs + prices verified live on openrouter.ai 2026-08-02, and every model's
+# weights verified public on HuggingFace (200 on the HF API) — the open-weight
+# guarantee is auditable, not assumed.
+# Every judge below returned parseable JSON on 100% of preflight groups
+# (modal_app.py::judge_preflight). Judges are scored on 4-completion subsamples;
+# projected costs are measured, not estimated.
+judge_pool:
+  judges:
+    # --- cheap tier, fixed a priori from v1 (best accuracy/$: 0.760 @ $0.15/1k) ---
+    - { id: "qwen/qwen3-235b-a22b-2507", cost_input: 0.09, cost_output: 0.55 }
+
+    # --- decorrelation axis: measurement function (hypothesis H-B) ---
+    # Same weights as the cheap tier, strict adversarial-verifier rubric. Tests
+    # whether changing how you ask decorrelates cheaper than changing the model.
+    - { id: "qwen/qwen3-235b-a22b-2507", cost_input: 0.09, cost_output: 0.55, rubric: "strict" }
+
+    # --- decorrelation axis: training objective ---
+    # Code-specific objective; same family as the 235b generalist, which is the
+    # point: it isolates *objective* from *family* in the phi matrix.
+    - { id: "qwen/qwen3-coder", cost_input: 0.30, cost_output: 1.00 }
+
+    # --- decorrelation axis: lab / data mix ---
+    - { id: "openai/gpt-oss-120b", cost_input: 0.04, cost_output: 0.17 }
+    # Also the capability-tier axis: small enough to make errors the big models
+    # don't, which is what an informative panel member needs.
+    - { id: "google/gemma-3-27b-it", cost_input: 0.08, cost_output: 0.45 }
+
+    # --- newest open generations; also cheap-tier challengers ---
+    # Pre-registered rule: the cascade's cheap tier is whichever of
+    # {incumbent, these} has the best accuracy/$ on CV-TRAIN folds only.
+    - { id: "deepseek/deepseek-v4-flash", cost_input: 0.14, cost_output: 0.28 }
+    # Reasoning-capable: ~3.9k output tokens/call, the priciest slot at ~$2.5/644.
+    - { id: "qwen/qwen3.6-35b-a3b", cost_input: 0.14, cost_output: 1.00 }
+
+    # --- deliberately NOT in the pool, with measured reasons ---
+    # moonshotai/kimi-k2.6: v1's best judge and the natural strong tier, but it
+    #   spends 6-14k output tokens per group -> ~$13-17 for one judge, 3x the
+    #   rest of the pool combined. Added in a second pass only if the results
+    #   below show the pool lacks a strong tier (`configs/v2_strong.yaml`).
+    # deepseek-ai/DeepSeek-R1-Distill-*: r1 distils never stop reasoning —
+    #   llama-70b returned finish_reason=length with NO content at a 16k cap.
+    #   Unusable as a judge, which also retires the self-hosted Modal variant.
+    # deepseek/deepseek-v4-pro: returned 3 scores for a 4-completion group;
+    #   an instruction-following failure, not a parser bug.
+    # qwen/qwen3-235b-a22b-thinking-2507: 11.8k output tokens/call (~$17.5/644).
+
+  # x-ai appears nowhere in the pool, so no judge can favour its own family.
+  # Used only for chat win-rates at final eval, never for routing or reward.
+  held_out_evaluator: "x-ai/grok-4.5"
+
+data:
+  seed: 0
+  n_router_train: 3000
+  n_router_val: 1500
+  n_rl_train: 2500
+  n_test: 900
+
+router:
+  embedding_model: "sentence-transformers/all-MiniLM-L6-v2"
+  n_clusters_sweep: [5, 10, 20, 40]
+
+train:
+  policy_model: "Qwen/Qwen3-1.7B"
+  reward_mode: "single:openai/gpt-oss-120b"
+  # Must equal calibrate_v2.JUDGE_K: judges were measured on 4-completion groups,
+  # so training with a different group size would score them off-distribution.
+  num_generations: 4
+  learning_rate: 1.0e-5
+  epochs: 1.0
+  # Measured the hard way: batch 16 OOMs even on an A100-80GB (GRPO holds the
+  # policy, the frozen KL reference, and batch x G concurrent generations), and
+  # batch 4 runs at ~2.2 min/step. Budget is controlled by prompt count instead —
+  # all arms get the identical subset, so the comparison is unaffected.
+  per_device_batch: 4
+  grad_accum: 8
+  max_completion_len: 1024

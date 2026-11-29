@@ -1,0 +1,33 @@
+# Judge pool: seven labs, deliberately spanning strong and mid-tier models —
+# spread in judging behaviour is what creates per-cluster specialization.
+# Prices are $/1M tokens, verified live against openrouter.ai on 2026-08-01.
+judge_pool:
+  judges:
+    - { id: "openai/gpt-5.4", cost_input: 2.50, cost_output: 15.00 }
+    - { id: "anthropic/claude-sonnet-4.6", cost_input: 3.00, cost_output: 15.00 }
+    - { id: "google/gemini-2.5-flash", cost_input: 0.30, cost_output: 2.50 }
+    - { id: "deepseek/deepseek-v3.2", cost_input: 0.27, cost_output: 0.40 }
+    - { id: "qwen/qwen3-235b-a22b-2507", cost_input: 0.09, cost_output: 0.55 }
+    - { id: "meta-llama/llama-3.3-70b-instruct", cost_input: 0.13, cost_output: 0.40 }
+    - { id: "moonshotai/kimi-k2.6", cost_input: 0.60, cost_output: 3.41 }
+  # Judges chat win-rates at final eval only. x-ai appears nowhere in the pool,
+  # so no judge can favour its own family's outputs.
+  held_out_evaluator: "x-ai/grok-4.5"
+
+data:
+  seed: 0
+  n_router_train: 3000
+  n_router_val: 1500
+  n_rl_train: 2500
+  n_test: 900
+
+router:
+  embedding_model: "sentence-transformers/all-MiniLM-L6-v2"
+  n_clusters_sweep: [5, 10, 20, 40]
+
+train:
+  policy_model: "Qwen/Qwen3-1.7B"
+  reward_mode: "routed"
+  num_generations: 8
+  learning_rate: 1.0e-5
+  epochs: 2.0

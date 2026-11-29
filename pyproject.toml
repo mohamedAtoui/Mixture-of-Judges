@@ -1,0 +1,74 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "moj"
+version = "0.1.0"
+description = "Routed Judges: cluster-routed LLM judges as reward signals for RL training of small LLMs"
+requires-python = ">=3.11,<3.14"
+# Core deps stay light and torch-free so the router, judging and analysis run
+# anywhere (including Intel macs, where modern torch has no wheels).
+dependencies = [
+    "scikit-learn>=1.4",
+    "numpy>=1.26",
+    "datasets>=3.0",
+    "openai>=1.60",          # OpenRouter is OpenAI-compatible
+    "tenacity>=9.0",
+    "diskcache>=5.6",
+    "pydantic>=2.11.5,<3",
+    "pyyaml>=6.0",
+    "pandas>=2.0",
+    "matplotlib>=3.8",
+    "tqdm>=4.66",
+]
+
+[project.optional-dependencies]
+# Local sentence-transformers embedding backend. Needs torch >= 2.4, so this
+# installs on Linux/Modal and Apple Silicon, but not on Intel macs — there,
+# embeddings are computed on Modal and cached (see moj.routing.embed).
+embed = [
+    "torch>=2.4",
+    "sentence-transformers>=3.0",
+]
+# Reference implementation we benchmark our router against. Same torch
+# constraint as `embed`; see docs/nordlys.md for the upstream issues.
+nordlys = ["nordlys[cpu]"]
+train = [
+    "torch>=2.4",
+    "transformers>=4.48",
+    "trl>=0.14",
+    "peft>=0.14",
+    "accelerate>=1.0",
+    "wandb>=0.18",
+]
+modal = ["modal>=0.70"]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.8",
+]
+
+[tool.uv.sources]
+nordlys = { git = "https://github.com/Nordlys-Labs/nordlys", subdirectory = "nordlys" }
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/moj"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+ignore = [
+    # A judge or API failure must degrade to a neutral reward, never kill a
+    # training run, so the broad excepts around judge calls are deliberate.
+    "BLE001",
+    # Judgment logs are small appends; async file IO isn't worth the dependency.
+    "ASYNC230",
+]
