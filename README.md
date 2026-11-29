@@ -47,7 +47,7 @@ calibration → held-out router selection → optional policy training → evalu
 The router follows [UniRoute](https://arxiv.org/abs/2502.08773); applying it to
 judges requires measuring the pool's actual errors and selection uncertainty.
 
-Use `python -m moj.analysis.diagnostics --help` for pool diagnostics. Optional
+Use `uv run python -m moj.analysis.diagnostics --help` for pool diagnostics. Optional
 `embed`, `train` and `modal` extras support larger experiments. Live providers
 and GPU jobs require separate credentials and incur charges; no such job runs
 in setup, tests or the public replay.
