@@ -120,7 +120,8 @@ def compare(
             for judge, values in individual.items()
         },
         "error_correlation": correlations,
-        "mean_defined_error_correlation": sum(defined) / len(defined) if defined else None,
+        # fsum is stable across the Python 3.11/3.12 float-sum implementation change.
+        "mean_defined_error_correlation": math.fsum(defined) / len(defined) if defined else None,
         "single_requests": n,
         "panel_requests": n * len(judges),
         "request_multiplier": len(judges),
