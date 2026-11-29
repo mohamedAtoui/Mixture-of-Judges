@@ -1,0 +1,20 @@
+name: offline checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.11', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync --extra dev --locked
+      - run: uv run ruff check .
+      - run: uv run pytest -q
+      - run: uv run python -m moj.analysis.pairwise_panel
+      - run: git diff --exit-code docs/pairwise-panel.json docs/pairwise-panel.md
